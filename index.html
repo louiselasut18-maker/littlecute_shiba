@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Interactive Shiba Inu AR with Multiple Animation Buttons</title>
+  <script src="https://aframe.io/releases/1.3.0/aframe.min.js"></script>
+  <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+  <script src="https://raw.githack.com/fcor/arjs-gestures/master/dist/gestures.js"></script>
+
+  <style>
+    .anim-button {
+      position: fixed;
+      bottom: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 10px 20px;
+      margin: 6px;
+      font-size: 14px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      user-select: none;
+      background-color: #007bff;
+      color: white;
+      z-index: 9999;
+    }
+    #buttons-container {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 100vw;
+      gap: 10px;
+      z-index: 9999;
+    }
+  </style>
+
+  <script>
+    AFRAME.registerComponent('shiba-controller', {
+      init: function() {
+        this.mixer = null;
+        this.actions = {};
+        this.activeAction = null;
+        this.model = null;
+
+        // Masing-masing animasi sesuai nama clip di GLB
+        this.animationsMap = {
+          'playing': 'play_dead_skeletal.3',
+          'rollover': 'rollover_skeletal.3',
+          'shake': 'shake_skeletal.3',
+          'sitting': 'sitting_skeletal.3',
+          'standing': 'standing_skeletal.3',
+          'walking': 'walking_skeletal.3'
+        };
+
+        this.el.addEventListener('model-loaded', () => {
+          this.model = this.el.getObject3D('mesh');
+          if (!this.model) {
+            console.warn('Model mesh tidak ditemukan!');
+            return;
+          }
+
+          this.mixer = new THREE.AnimationMixer(this.model);
+          this.model.animations.forEach(clip => {
+            this.actions[clip.name.toLowerCase()] = this.mixer.clipAction(clip);
+          });
+
+          // Mainkan animasi awal standing
+          this.playAnimation('standing_skeletal.3');
+        });
+      },
+
+      playAnimation: function(name) {
+        if(this.activeAction) {
+          this.activeAction.stop();
+        }
+        let action = this.actions[name.toLowerCase()];
+        if(action) {
+          action.reset().play();
+          this.activeAction = action;
+        } else {
+          console.warn(`Animasi ${name} tidak ditemukan!`);
+        }
+      },
+
+      tick: function(time, delta) {
+        if(this.mixer) {
+          this.mixer.update(delta / 1000);
+        }
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const buttons = {
+        shake: 'shake_skeletal.3',
+        rollover: 'rollover_skeletal.3',
+        playing: 'play_dead_skeletal.3',
+        sitting: 'sitting_skeletal.3'
+      };
+
+      for (const [id, animName] of Object.entries(buttons)) {
+        document.getElementById(id).addEventListener('click', () => {
+          const sceneEl = document.querySelector('a-scene');
+          const shibaEl = sceneEl.querySelector('[shiba-controller]');
+          if (shibaEl && shibaEl.components['shiba-controller']) {
+            shibaEl.components['shiba-controller'].playAnimation(animName);
+          }
+        });
+      }
+    });
+  </script>
+</head>
+
+<body style="margin:0; overflow:hidden;">
+  <div id="buttons-container">
+    <button id="shake" class="anim-button">Shake hand</button>
+    <button id="rollover" class="anim-button">Rollover</button>
+    <button id="playing" class="anim-button">Playing</button>
+    <button id="sitting" class="anim-button">Sitting</button>
+  </div>
+
+  <a-scene
+    embedded
+    arjs="trackingMethod: best; sourceType: webcam; debugUIEnabled: false;"
+    vr-mode-ui="enabled: false"
+    gesture-detector
+  >
+    <a-assets>
+      <a-asset-item id="shibaModel" src="./shiba_inu_texture_updated.glb"></a-asset-item>
+    </a-assets>
+
+    <a-marker preset="hiro">
+      <a-entity
+        gltf-model="#shibaModel"
+        scale="0.25 0.25 0.25"
+        position="0 0 0"
+        rotation="0 180 0"
+        gesture-handler="rotationFactor: 6; minScale: 0.05; maxScale: 8;"
+        shiba-controller
+        class="clickable"
+      ></a-entity>
+    </a-marker>
+
+    <a-entity camera></a-entity>
+  </a-scene>
+</body>
+</html>
